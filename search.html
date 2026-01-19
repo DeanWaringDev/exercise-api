@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Adaptive Exercise API - Search</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            min-height: 100vh;
+            padding: 2rem;
+        }
+        h1 {
+            color: #38bdf8;
+            margin-bottom: 0.5rem;
+        }
+        .subtitle {
+            color: #64748b;
+            margin-bottom: 2rem;
+        }
+        .filters {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin-bottom: 2rem;
+        }
+        select, button {
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            border: 1px solid #334155;
+            background: #1e293b;
+            color: #e2e8f0;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+        select:hover, button:hover {
+            border-color: #38bdf8;
+        }
+        button {
+            background: #0ea5e9;
+            border-color: #0ea5e9;
+            font-weight: 600;
+        }
+        button:hover {
+            background: #38bdf8;
+        }
+        .stats {
+            background: #1e293b;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            margin-bottom: 2rem;
+            display: flex;
+            gap: 2rem;
+        }
+        .stat {
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #38bdf8;
+        }
+        .stat-label {
+            color: #64748b;
+            font-size: 0.875rem;
+        }
+        .exercises {
+            display: grid;
+            gap: 1.5rem;
+        }
+        .exercise-card {
+            background: #1e293b;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            border: 1px solid #334155;
+        }
+        .exercise-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 1rem;
+        }
+        .exercise-name {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #f1f5f9;
+        }
+        .exercise-meta {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+        .badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+        .badge-equipment { background: #7c3aed; }
+        .badge-category { background: #0891b2; }
+        .badge-region { background: #059669; }
+        .badge-tag { background: #334155; color: #94a3b8; }
+        
+        .muscles {
+            margin: 1rem 0;
+            font-size: 0.875rem;
+        }
+        .muscles-label {
+            color: #64748b;
+            margin-bottom: 0.25rem;
+        }
+        .muscles-list {
+            color: #cbd5e1;
+        }
+        
+        .variants {
+            margin-top: 1rem;
+            border-top: 1px solid #334155;
+            padding-top: 1rem;
+        }
+        .variants-title {
+            font-weight: 600;
+            margin-bottom: 0.75rem;
+            color: #94a3b8;
+        }
+        .variant {
+            background: #0f172a;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            margin-bottom: 0.75rem;
+        }
+        .variant:last-child {
+            margin-bottom: 0;
+        }
+        .variant-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+        }
+        .variant-name {
+            font-weight: 600;
+            color: #38bdf8;
+        }
+        .variant-type {
+            font-size: 0.75rem;
+            padding: 0.125rem 0.5rem;
+            background: #334155;
+            border-radius: 0.25rem;
+        }
+        .variant-details {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 0.5rem;
+            font-size: 0.75rem;
+            color: #94a3b8;
+            margin-bottom: 0.75rem;
+        }
+        .variant-detail {
+            display: flex;
+            justify-content: space-between;
+        }
+        .variant-instructions {
+            font-size: 0.875rem;
+            color: #cbd5e1;
+            line-height: 1.5;
+        }
+        .loading {
+            text-align: center;
+            padding: 3rem;
+            color: #64748b;
+        }
+        .tags {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin-top: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <h1>🏋️ Adaptive Exercise API</h1>
+    <p class="subtitle">Exercise database for athletes with disabilities</p>
+    
+    <div class="stats" id="stats">
+        <div class="stat">
+            <div class="stat-value" id="exercise-count">-</div>
+            <div class="stat-label">Exercises</div>
+        </div>
+        <div class="stat">
+            <div class="stat-value" id="variant-count">-</div>
+            <div class="stat-label">Variants</div>
+        </div>
+        <div class="stat">
+            <div class="stat-value" id="muscle-count">-</div>
+            <div class="stat-label">Muscles</div>
+        </div>
+    </div>
+    
+    <div class="filters">
+        <select id="body-region">
+            <option value="">All Body Regions</option>
+            <option value="chest">Chest</option>
+            <option value="back">Back</option>
+            <option value="shoulders">Shoulders</option>
+            <option value="arms">Arms</option>
+            <option value="core">Core</option>
+            <option value="legs">Legs</option>
+            <option value="glutes">Glutes</option>
+            <option value="full_body">Full Body</option>
+            <option value="lower_leg">Lower Leg</option>
+        </select>
+        
+        <select id="equipment">
+            <option value="">All Equipment</option>
+            <option value="dumbbell">Dumbbell</option>
+            <option value="barbell">Barbell</option>
+            <option value="cable">Cable</option>
+            <option value="machine">Machine</option>
+            <option value="bodyweight">Bodyweight</option>
+            <option value="resistance_band">Resistance Band</option>
+            <option value="kettlebell">Kettlebell</option>
+        </select>
+        
+        <select id="category">
+            <option value="">All Categories</option>
+            <option value="push">Push</option>
+            <option value="pull">Pull</option>
+            <option value="squat">Squat</option>
+            <option value="hinge">Hinge</option>
+            <option value="lunge">Lunge</option>
+            <option value="isolation">Isolation</option>
+            <option value="mobility">Mobility</option>
+            <option value="stability">Stability</option>
+        </select>
+        
+        <select id="muscle-group">
+            <option value="">All Muscle Groups</option>
+        </select>
+        
+        <button onclick="searchExercises()">Search</button>
+    </div>
+    
+    <div class="exercises" id="exercises">
+        <div class="loading">Loading exercises...</div>
+    </div>
+
+    <script>
+        // Initialize Supabase client
+        const SUPABASE_URL = 'https://dxaqdlwwlxeiigvhhwbs.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR4YXFkbHd3bHhlaWlndmhod2JzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njg4MjA2NzgsImV4cCI6MjA4NDM5NjY3OH0.78C2o3AbBtXL-fPYjAwapOiRBOF4ezoHx5364E1hmlM';
+        
+        const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        
+        // Load stats and muscle groups on page load
+        async function init() {
+            await Promise.all([
+                loadStats(),
+                loadMuscleGroups(),
+                searchExercises()
+            ]);
+        }
+        
+        async function loadStats() {
+            const [exercises, variants, muscles] = await Promise.all([
+                db.from('exercises').select('id', { count: 'exact', head: true }),
+                db.from('exercise_variants').select('id', { count: 'exact', head: true }),
+                db.from('muscles').select('id', { count: 'exact', head: true })
+            ]);
+            
+            document.getElementById('exercise-count').textContent = exercises.count || 0;
+            document.getElementById('variant-count').textContent = variants.count || 0;
+            document.getElementById('muscle-count').textContent = muscles.count || 0;
+        }
+        
+        async function loadMuscleGroups() {
+            const { data } = await db
+                .from('muscle_groups')
+                .select('id, name')
+                .order('display_order');
+            
+            const select = document.getElementById('muscle-group');
+            data?.forEach(group => {
+                const option = document.createElement('option');
+                option.value = group.id;
+                option.textContent = group.name;
+                select.appendChild(option);
+            });
+        }
+        
+        async function searchExercises() {
+            const bodyRegion = document.getElementById('body-region').value;
+            const equipment = document.getElementById('equipment').value;
+            const category = document.getElementById('category').value;
+            const muscleGroup = document.getElementById('muscle-group').value;
+            
+            // Build query
+            let query = db
+                .from('exercises')
+                .select(`
+                    *,
+                    exercise_variants (*),
+                    exercise_tags (
+                        tags (id, name, category)
+                    ),
+                    exercise_primary_muscles (
+                        muscles (id, name, muscle_group_id)
+                    ),
+                    exercise_secondary_muscles (
+                        muscles (id, name, muscle_group_id)
+                    )
+                `);
+            
+            if (bodyRegion) query = query.eq('body_region', bodyRegion);
+            if (equipment) query = query.eq('equipment', equipment);
+            if (category) query = query.eq('category', category);
+            
+            const { data, error } = await query;
+            
+            if (error) {
+                console.error('Error:', error);
+                document.getElementById('exercises').innerHTML = `
+                    <div class="loading">Error loading exercises. Check console and Supabase keys.</div>
+                `;
+                return;
+            }
+            
+            // Filter by muscle group if selected (needs post-query filter due to join)
+            let exercises = data || [];
+            if (muscleGroup) {
+                exercises = exercises.filter(e => {
+                    const primaryGroups = e.exercise_primary_muscles?.map(m => m.muscles?.muscle_group_id) || [];
+                    const secondaryGroups = e.exercise_secondary_muscles?.map(m => m.muscles?.muscle_group_id) || [];
+                    return [...primaryGroups, ...secondaryGroups].includes(muscleGroup);
+                });
+            }
+            
+            renderExercises(exercises);
+        }
+        
+        function renderExercises(exercises) {
+            const container = document.getElementById('exercises');
+            
+            if (!exercises.length) {
+                container.innerHTML = '<div class="loading">No exercises found</div>';
+                return;
+            }
+            
+            container.innerHTML = exercises.map(exercise => `
+                <div class="exercise-card">
+                    <div class="exercise-header">
+                        <div class="exercise-name">${exercise.name}</div>
+                        <div class="exercise-meta">
+                            <span class="badge badge-equipment">${exercise.equipment}</span>
+                            <span class="badge badge-category">${exercise.category}</span>
+                            <span class="badge badge-region">${exercise.body_region}</span>
+                            ${exercise.can_be_unilateral ? '<span class="badge badge-tag">Unilateral</span>' : ''}
+                        </div>
+                    </div>
+                    
+                    <div class="muscles">
+                        <div class="muscles-label">Primary Muscles:</div>
+                        <div class="muscles-list">${exercise.exercise_primary_muscles?.map(m => m.muscles?.name).join(', ') || 'None'}</div>
+                    </div>
+                    <div class="muscles">
+                        <div class="muscles-label">Secondary Muscles:</div>
+                        <div class="muscles-list">${exercise.exercise_secondary_muscles?.map(m => m.muscles?.name).join(', ') || 'None'}</div>
+                    </div>
+                    
+                    <div class="tags">
+                        ${exercise.exercise_tags?.map(t => `<span class="badge badge-tag">${t.tags?.name}</span>`).join('') || ''}
+                    </div>
+                    
+                    <div class="variants">
+                        <div class="variants-title">Variants (${exercise.exercise_variants?.length || 0})</div>
+                        ${exercise.exercise_variants?.sort((a, b) => {
+                            const order = { base: 0, seated: 1, simplified: 2 };
+                            return order[a.variant_type] - order[b.variant_type];
+                        }).map(variant => `
+                            <div class="variant">
+                                <div class="variant-header">
+                                    <span class="variant-name">${variant.variant_name}</span>
+                                    <span class="variant-type">${variant.variant_type}</span>
+                                </div>
+                                <div class="variant-details">
+                                    <div class="variant-detail"><span>Position:</span> <span>${variant.position}</span></div>
+                                    <div class="variant-detail"><span>Support:</span> <span>${variant.support_level}</span></div>
+                                    <div class="variant-detail"><span>Balance:</span> <span>${variant.balance_demand}</span></div>
+                                    <div class="variant-detail"><span>Core:</span> <span>${variant.core_demand}</span></div>
+                                    <div class="variant-detail"><span>Grip:</span> <span>${variant.grip_demand}</span></div>
+                                    <div class="variant-detail"><span>Fall Risk:</span> <span>${variant.fall_risk}</span></div>
+                                    <div class="variant-detail"><span>Transfer:</span> <span>${variant.transfer_required ? 'Yes' : 'No'}</span></div>
+                                    <div class="variant-detail"><span>Setup:</span> <span>${variant.setup_burden}</span></div>
+                                </div>
+                                <div class="variant-instructions">${variant.instructions}</div>
+                            </div>
+                        `).join('') || ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        // Initialize on load
+        init();
+    </script>
+</body>
+</html>
